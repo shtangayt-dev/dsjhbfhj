@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dream Singles Notifier</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="hdr">
+      <img src="../images/icon-48.png" alt="" />
+      <div>
+        <h1>Dream Singles Notifier</h1>
+        <p id="statusLine" class="muted">Loading…</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <label class="row">
+        <span>Desktop notifications</span>
+        <input type="checkbox" id="enableNotifications" />
+      </label>
+      <label class="row">
+        <span>Voice (TTS)</span>
+        <input type="checkbox" id="enableTTS" />
+      </label>
+      <label class="row">
+        <span>Telegram relay</span>
+        <input type="checkbox" id="enableTelegram" />
+      </label>
+      <label class="row">
+        <span>Favicon indicator</span>
+        <input type="checkbox" id="enableFavicon" />
+      </label>
+    </section>
+
+    <section class="card">
+      <button id="testNotif" class="btn">Test desktop notification</button>
+      <button id="testTTS" class="btn">Test voice</button>
+      <button id="testTelegram" class="btn">Test Telegram</button>
+      <p id="testResult" class="muted"></p>
+    </section>
+
+    <footer class="foot">
+      <a href="#" id="openOptions">Settings…</a>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
