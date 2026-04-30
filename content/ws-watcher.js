@@ -28,8 +28,16 @@
   let userName = "";
 
   function log(...args) {
-    // Keep quiet in prod; uncomment for debugging.
-    // console.log("[DSN ws]", ...args);
+    try { console.log("%c[DSN ws]", "color:#c71585", ...args); } catch (_) {}
+  }
+  function logErr(...args) {
+    try { console.warn("%c[DSN ws]", "color:#c71585", ...args); } catch (_) {}
+  }
+
+  function setStatus(state, extra) {
+    chrome.storage.local.set({
+      "dsn:wsStatus": { state, extra: extra || null, at: Date.now() }
+    }).catch(() => {});
   }
 
   function emitLive() {
@@ -91,6 +99,7 @@
         fresh.push(inv);
       }
     }
+    log("handleChatInvites: total=", invites.length, "fresh=", fresh.length);
     if (fresh.length === 0) return;
     // Cap memory
     if (lastSeenInvites.size > 200) {
@@ -114,17 +123,22 @@
   }
 
   async function fetchJwt() {
+    log("fetching JWT from", JWT_URL);
     const res = await fetch(JWT_URL, { credentials: "same-origin" });
     if (res.status === 429) {
       const retryAfter = parseInt(res.headers.get("Retry-After") || "60", 10);
       throw Object.assign(new Error("rate-limited"), { retryAfter });
     }
     if (!res.ok) throw new Error(`jwt http ${res.status}`);
-    return (await res.text()).trim();
+    const text = (await res.text()).trim();
+    log("JWT received, length=", text.length, "preview=", text.slice(0, 24) + "…");
+    return text;
   }
 
   async function connect() {
     cleanupCycle();
+    setStatus("connecting");
+    log("connect()");
     userName = extractUserName() || userName;
     if (userName) chrome.runtime.sendMessage({ type: "setUserName", userName }).catch(() => {});
 
@@ -134,21 +148,29 @@
     } catch (e) {
       const delay = e.retryAfter ? e.retryAfter * 1000 : reconnectDelay;
       reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_DELAY_MS);
-      log("jwt fetch failed:", e.message, "retry in", delay);
+      logErr("jwt fetch failed:", e.message, "retry in", delay);
+      setStatus("jwt-failed", e.message);
       setTimeout(connect, delay);
       return;
     }
 
     try {
       ws = new WebSocket(WS_URL);
+      log("WebSocket constructor ok, opening…");
     } catch (e) {
+      logErr("ws ctor failed:", e.message);
       scheduleReconnect("ctor failed: " + e.message);
       return;
     }
 
-    authTimeoutTimer = setTimeout(() => scheduleReconnect("auth timeout"), AUTH_TIMEOUT_MS);
+    authTimeoutTimer = setTimeout(() => {
+      logErr("auth timeout");
+      scheduleReconnect("auth timeout");
+    }, AUTH_TIMEOUT_MS);
 
     ws.addEventListener("open", () => {
+      log("WS opened, sending auth");
+      setStatus("authenticating");
       emitLive();
       sendJson({
         type: "auth",
@@ -168,15 +190,20 @@
       emitLive();
       let data;
       try { data = JSON.parse(ev.data); } catch { return; }
+      log("WS message:", data.type, data);
 
       switch (data.type) {
         case "auth-response":
           clearTimeout(authTimeoutTimer);
           authTimeoutTimer = null;
           if (!data.success) {
+            logErr("auth failed", data);
+            setStatus("auth-failed", JSON.stringify(data).slice(0, 200));
             scheduleReconnect("auth failed");
             return;
           }
+          log("auth success — starting ping & invites pollers");
+          setStatus("connected");
           reconnectDelay = RECONNECT_MIN_DELAY_MS;
           pingTimer = setInterval(() => sendJson({ type: "ping" }), PING_INTERVAL_MS);
           invitesTimer = setInterval(() => sendJson({ type: "chat-invites" }), INVITES_INTERVAL_MS);
@@ -185,6 +212,8 @@
           break;
         case "chat-invites-response": {
           const invites = Array.isArray(data.payload) ? data.payload : [];
+          log("chat-invites-response: count=", invites.length);
+          chrome.storage.local.set({ "dsn:lastInvitePoll": { count: invites.length, at: Date.now() } }).catch(() => {});
           if (invites.length) handleChatInvites(invites);
           break;
         }
@@ -197,8 +226,16 @@
       }
     });
 
-    ws.addEventListener("close", () => scheduleReconnect("socket close"));
-    ws.addEventListener("error", () => scheduleReconnect("socket error"));
+    ws.addEventListener("close", (ev) => {
+      logErr("WS close, code=", ev.code, "reason=", ev.reason);
+      setStatus("closed", `code=${ev.code}`);
+      scheduleReconnect("socket close");
+    });
+    ws.addEventListener("error", (ev) => {
+      logErr("WS error", ev);
+      setStatus("error");
+      scheduleReconnect("socket error");
+    });
   }
 
   // Reset invite dedupe if tab is hidden for a long time and the user is

@@ -2,6 +2,13 @@
 // Handles desktop notifications, TTS playback and Telegram relay for
 // events emitted by the content scripts on dream-singles.com.
 
+function log(...args) {
+  try { console.log("%c[DSN bg]", "color:#c71585", ...args); } catch (_) {}
+}
+function logErr(...args) {
+  try { console.warn("%c[DSN bg]", "color:#c71585", ...args); } catch (_) {}
+}
+
 const DEFAULTS = {
   enableNotifications: true,
   enableTTS: true,
@@ -42,7 +49,11 @@ async function getSettings() {
 
 async function showChatInvites(payload) {
   const s = await getSettings();
-  if (!s.enableNotifications) return;
+  log("showChatInvites:", payload, "enabled=", s.enableNotifications);
+  if (!s.enableNotifications) {
+    log("desktop notifications disabled in settings, skipping chat invite");
+    return;
+  }
 
   const items = (payload.items || []).map(i => ({
     title: i.title || "Unknown User",
@@ -53,15 +64,22 @@ async function showChatInvites(payload) {
   const message = payload.message || `You have ${items.length} new chat invites`;
 
   chrome.notifications.clear(NOTIF_IDS.chat, () => {
-    chrome.notifications.create(NOTIF_IDS.chat, {
+    const opts = {
       type: items.length > 0 ? "list" : "basic",
       iconUrl: chrome.runtime.getURL("images/icon-128.png"),
       title,
       message,
-      items: items.length > 0 ? items : undefined,
       priority: 2,
       requireInteraction: true,
       silent: false
+    };
+    if (items.length > 0) opts.items = items;
+    chrome.notifications.create(NOTIF_IDS.chat, opts, (id) => {
+      if (chrome.runtime.lastError) {
+        logErr("notifications.create chat error:", chrome.runtime.lastError.message);
+      } else {
+        log("notifications.create chat ok, id=", id);
+      }
     });
   });
 
@@ -87,7 +105,11 @@ async function showChatInvites(payload) {
 
 async function showLetters(payload) {
   const s = await getSettings();
-  if (!s.enableNotifications) return;
+  log("showLetters:", payload, "enabled=", s.enableNotifications);
+  if (!s.enableNotifications) {
+    log("desktop notifications disabled in settings, skipping letters");
+    return;
+  }
 
   const title = payload.title || "New letters";
   const message = payload.message || `You have new letters: ${payload.count || 1}`;
@@ -101,6 +123,12 @@ async function showLetters(payload) {
       priority: 2,
       requireInteraction: true,
       silent: false
+    }, (id) => {
+      if (chrome.runtime.lastError) {
+        logErr("notifications.create letters error:", chrome.runtime.lastError.message);
+      } else {
+        log("notifications.create letters ok, id=", id);
+      }
     });
   });
 
@@ -201,7 +229,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
           break;
         }
-        case "testDesktopNotification":
+        case "testDesktopNotification": {
+          const level = await chrome.notifications.getPermissionLevel();
+          log("getPermissionLevel:", level);
+          if (level !== "granted") {
+            sendResponse({
+              ok: false,
+              error: `OS-level notifications are ${level}. Allow them for Chrome in your OS settings.`
+            });
+            break;
+          }
           chrome.notifications.create("dsn-test-notification", {
             type: "basic",
             iconUrl: chrome.runtime.getURL("images/icon-128.png"),
@@ -209,9 +246,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             message: "Test notification — looks good!",
             priority: 2,
             requireInteraction: false
+          }, (id) => {
+            if (chrome.runtime.lastError) {
+              sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+            } else {
+              sendResponse({ ok: true, id });
+            }
           });
-          sendResponse({ ok: true });
           break;
+        }
         case "getVoices":
           chrome.tts.getVoices(voices => sendResponse({ voices }));
           break;

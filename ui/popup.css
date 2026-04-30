@@ -56,6 +56,22 @@ body {
 }
 .row + .row { border-top: 1px solid var(--border); }
 
+.status-card { padding: 8px 12px; }
+.status-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 3px 0;
+  color: var(--muted);
+}
+.status-row span:last-child {
+  color: var(--fg);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+.status-ok { color: #2e9b4d !important; }
+.status-warn { color: #c08a00 !important; }
+.status-err { color: #c33 !important; }
+
 .btn {
   display: block;
   width: 100%;

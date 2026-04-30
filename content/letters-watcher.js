@@ -8,6 +8,10 @@
   const POLL_INTERVAL_MS = 15_000;
   const STORAGE_KEY = "dsn:lettersLastCount";
 
+  function log(...args) {
+    try { console.log("%c[DSN letters]", "color:#3366ff", ...args); } catch (_) {}
+  }
+
   function readCount(docLike) {
     const container = (docLike || document).querySelector(".col-sm-6.pl10.pr0");
     if (!container) return null;
@@ -27,6 +31,7 @@
   async function poll() {
     try {
       let count = readCount(document);
+      log("poll: dom-count=", count);
       if (count == null) {
         // Fallback: hit the members page directly to refresh counter.
         try {
@@ -42,11 +47,20 @@
           }
         } catch (_) {}
       }
-      if (count == null) return;
+      if (count == null) {
+        log("could not read letter count from DOM or fallback fetch");
+        return;
+      }
 
       const prev = previousCount();
+      log("poll resolved count=", count, "previous=", prev);
+      chrome.storage.local.set({
+        "dsn:lastLetterPoll": { count, previous: prev, at: Date.now() }
+      }).catch(() => {});
+
       if (prev == null || count > prev) {
         if (count > 0) {
+          log("firing letters notification");
           chrome.runtime.sendMessage({
             type: "notificationLetters",
             title: "New Letters",
@@ -56,7 +70,9 @@
         }
       }
       localStorage.setItem(STORAGE_KEY, String(count));
-    } catch (_) {}
+    } catch (e) {
+      log("poll error:", e);
+    }
   }
 
   // Initial delayed poll + periodic refresh.
