@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Dream Singles Notifier — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../images/icon-48.png" alt="" />
+        <h1>Dream Singles Notifier</h1>
+      </header>
+
+      <section class="card">
+        <h2>Notifications</h2>
+        <label class="row">
+          <input type="checkbox" id="enableNotifications" />
+          <span>Enable desktop notifications for new chat invites and letters</span>
+        </label>
+        <label class="row">
+          <input type="checkbox" id="enableFavicon" />
+          <span>Swap favicon to indicate WebSocket liveness (green / grey bell)</span>
+        </label>
+      </section>
+
+      <section class="card">
+        <h2>Voice (TTS)</h2>
+        <label class="row">
+          <input type="checkbox" id="enableTTS" />
+          <span>Speak notification text out loud</span>
+        </label>
+        <label class="field">
+          <span>Voice</span>
+          <select id="ttsVoice"></select>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Rate</span>
+            <input type="number" id="ttsRate" min="0.5" max="2" step="0.1" />
+          </label>
+          <label class="field">
+            <span>Pitch</span>
+            <input type="number" id="ttsPitch" min="0.5" max="2" step="0.1" />
+          </label>
+          <label class="field">
+            <span>Volume</span>
+            <input type="number" id="ttsVolume" min="0" max="1" step="0.1" />
+          </label>
+        </div>
+        <button class="btn" id="testTTS">Test voice</button>
+      </section>
+
+      <section class="card">
+        <h2>Telegram relay</h2>
+        <p class="muted">
+          Mirror each desktop notification to a Telegram chat. Create a bot with
+          <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>,
+          paste the token below, then send your bot any message and use its chat id.
+        </p>
+        <label class="row">
+          <input type="checkbox" id="enableTelegram" />
+          <span>Enable Telegram relay</span>
+        </label>
+        <label class="field">
+          <span>Bot token</span>
+          <input type="password" id="botToken" autocomplete="off" spellcheck="false" />
+        </label>
+        <label class="field">
+          <span>Chat id</span>
+          <input type="text" id="chatId" autocomplete="off" spellcheck="false" />
+        </label>
+        <button class="btn" id="testTelegram">Send test message</button>
+      </section>
+
+      <section class="card">
+        <h2>About</h2>
+        <p class="muted">
+          Watches <code>wss://ws.dream-singles.com/ws</code> for new chat invites and
+          polls the members page for unread letter counts. No data is sent anywhere
+          except (optionally) to the Telegram bot you configure above.
+        </p>
+      </section>
+
+      <p id="saveStatus" class="muted"></p>
+    </main>
+    <script src="options.js"></script>
+  </body>
+</html>

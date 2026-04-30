@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+
+# Build artifacts
+dream-singles-notifier.zip
+dist/
